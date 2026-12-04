@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { ACTIVITIES, activityOf } from './activities'
 import { Garden, type PlantType } from './garden'
 import { demoState, finishSession, load, nextPlant, save, startSession, stats, type Kind, type State } from './store'
 
@@ -78,10 +79,10 @@ function syncGarden(instant = false) {
 syncGarden(true)
 
 // ---- UI ----------------------------------------------------------------------
-const PRESETS: Record<Kind, number[]> = { focus: [15, 25, 50], break: [5, 10, 15] }
-const EMOJI: Record<PlantType, string> = { tulip: '🌷', sunflower: '🌻', bush: '🌿', pine: '🌲', cactus: '🌵', mushroom: '🍄' }
+const BREAKS = [5, 10, 15]
 let mode: Kind = 'focus'
-const chosen: Record<Kind, number> = { focus: 25, break: 5 }
+let activityId = activityOf(state.settings.activity).id
+const chosen: Record<Kind, number> = { focus: activityOf(activityId).lengths[1], break: 5 }
 let confirmGiveUp = 0
 let awaySince = 0
 
@@ -90,6 +91,8 @@ const hintEl = $('hint')
 const goEl = $('go') as HTMLButtonElement
 const labelEl = $('label') as HTMLInputElement
 const presetsEl = $('presets')
+const actsEl = $('acts')
+const strictLabel = $('strictLabel')
 const modeEls = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')]
 const strictEl = $('strict') as HTMLInputElement
 const soundEl = $('sound') as HTMLInputElement
@@ -126,31 +129,50 @@ function renderStats() {
     .join('')
   $('weekTotal').textContent = `${st.week.reduce((n, d) => n + d.minutes, 0)} min`
 
+  // What you spent the week on.
+  $('mix').innerHTML = st.mix.length
+    ? st.mix.slice(0, 4).map((x) => `<li><span class="em">${activityOf(x.id).emoji}</span><span class="what">${activityOf(x.id).name}</span><span class="min">${x.minutes}m</span></li>`).join('')
+    : '<li class="empty">Your week by activity will show up here.</li>'
+
   // Recent sessions.
   const recent = [...state.plots].reverse().slice(0, 5)
   $('recent').innerHTML = recent.length
     ? recent
-        .map((p) => `<li class="${p.state}"><span class="em">${EMOJI[p.type]}</span><span class="what">${esc(p.label || 'Untitled session')}</span><span class="min">${p.state === 'grown' ? `${p.minutes}m` : 'wilted'}</span></li>`)
+        .map((p) => `<li class="${p.state}"><span class="em">${activityOf(p.activity).emoji}</span><span class="what">${esc(p.label || 'Untitled session')}</span><span class="min">${p.state === 'grown' ? `${p.minutes}m` : 'wilted'}</span></li>`)
         .join('')
     : '<li class="empty">Finished sessions will show up here.</li>'
 }
 
 function renderPresets() {
-  presetsEl.innerHTML = PRESETS[mode].map((m) => `<button data-min="${m}" class="${m === chosen[mode] ? 'on' : ''}">${m} min</button>`).join('')
+  const lengths = mode === 'focus' ? activityOf(activityId).lengths : BREAKS
+  presetsEl.innerHTML = lengths.map((m) => `<button data-min="${m}" class="${m === chosen[mode] ? 'on' : ''}">${m} min</button>`).join('')
   modeEls.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode))
 }
 
+function renderActs() {
+  actsEl.innerHTML = ACTIVITIES.map((a) => `<button data-act="${a.id}" class="${a.id === activityId ? 'on' : ''}" title="${a.name}"><span>${a.emoji}</span>${a.name}</button>`).join('')
+  actsEl.classList.toggle('hidden', mode === 'break')
+  const a = activityOf(activityId)
+  // Strict mode only makes sense for activities you do on the screen.
+  strictEl.disabled = a.offline
+  strictLabel.title = a.offline ? 'Not used for phone-free activities: you are meant to leave the screen' : 'Leaving this tab for more than 30 seconds wilts the plant'
+  strictLabel.classList.toggle('muted', a.offline)
+}
+
 function renderIdle() {
-  const next = nextPlant(state)
+  const a = activityOf(activityId)
+  const next = nextPlant(state, activityId)
   timeEl.textContent = fmt(chosen[mode] * 60_000)
   labelEl.hidden = mode === 'break'
   labelEl.disabled = false
-  hintEl.textContent =
-    mode === 'focus' ? `Next up: a ${next.type}. Stay focused until the timer ends to grow it.` : 'Stand up, stretch, drink some water and look away from the screen.'
+  labelEl.placeholder = a.placeholder
+  renderActs()
+  hintEl.textContent = mode === 'focus' ? `${a.tip} (grows a ${next.type})` : 'Stand up, stretch, drink some water and rest your eyes.'
   goEl.textContent = mode === 'focus' ? 'Start focusing' : 'Start break'
   goEl.classList.remove('danger')
   renderPresets()
   presetsEl.classList.remove('locked')
+  actsEl.classList.remove('locked')
   modeEls.forEach((b) => (b.disabled = false))
   document.title = 'Focus Garden'
 }
@@ -168,6 +190,15 @@ modeEls.forEach((b) =>
     renderIdle()
   }),
 )
+actsEl.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
+  if (!b || state.session) return
+  activityId = b.dataset.act!
+  state.settings.activity = activityId
+  chosen.focus = activityOf(activityId).lengths[1]
+  persist()
+  renderIdle()
+})
 strictEl.addEventListener('change', () => ((state.settings.strict = strictEl.checked), persist()))
 soundEl.addEventListener('change', () => ((state.settings.sound = soundEl.checked), persist()))
 $('goalUp').addEventListener('click', () => ((state.settings.goal = Math.min(12, state.settings.goal + 1)), persist(), renderStats()))
@@ -176,7 +207,7 @@ $('goalDown').addEventListener('click', () => ((state.settings.goal = Math.max(1
 function begin() {
   chime(true)
   if (mode === 'focus' && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
-  state = startSession(state, chosen[mode], mode, labelEl.value.trim())
+  state = startSession(state, chosen[mode], mode, labelEl.value.trim(), activityId)
   labelEl.value = ''
   persist()
   syncGarden()
@@ -221,7 +252,7 @@ document.addEventListener('visibilitychange', () => {
   const away = awaySince ? Date.now() - awaySince : 0
   awaySince = 0
   tick()
-  if (state.session?.kind === 'focus' && state.settings.strict && away > 30_000) wiltNow(`You were away for ${Math.round(away / 1000)}s, so the plant wilted. Strict mode is on.`)
+  if (state.session?.kind === 'focus' && state.settings.strict && !activityOf(state.session.activity).offline && away > 30_000) wiltNow(`You were away for ${Math.round(away / 1000)}s, so the plant wilted. Strict mode is on.`)
 })
 
 // ---- Sound & notifications ---------------------------------------------------
@@ -269,7 +300,7 @@ function tick() {
     renderIdle()
     if (wasFocus) {
       hintEl.textContent = `Your ${type} is fully grown. Take a short break, then plant another.`
-      notify('Plant grown 🌱', `Your ${type} is fully grown. Time for a break.`)
+      notify('Plant grown 🌱', `Your ${type} is fully grown. Nice work!`)
     } else {
       hintEl.textContent = 'Break over. Ready for the next plant?'
       notify('Break over', 'Ready to plant the next one?')
@@ -280,9 +311,11 @@ function tick() {
   presetsEl.classList.add('locked')
   modeEls.forEach((b) => (b.disabled = true))
   labelEl.hidden = true
+  actsEl.classList.add('locked')
   if (s.kind === 'focus') {
     document.title = `${fmt(left)} · Focus Garden`
-    hintEl.textContent = `${s.label ? `${s.label} · ` : ''}growing a ${s.type}… ${Math.round((1 - left / s.duration) * 100)}%`
+    const a = activityOf(s.activity)
+    hintEl.textContent = `${a.emoji} ${s.label || a.name} · ${Math.round((1 - left / s.duration) * 100)}%${a.offline ? ' · go do it, leave this tab open and we will chime' : ''}`
     if (performance.now() - confirmGiveUp >= 3000) {
       goEl.textContent = 'Give up'
       goEl.classList.add('danger')
@@ -295,7 +328,10 @@ function tick() {
   }
 }
 
-if (state.session) mode = state.session.kind
+if (state.session) {
+  mode = state.session.kind
+  activityId = state.session.activity
+}
 renderStats()
 renderIdle()
 tick()

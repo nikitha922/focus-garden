@@ -41,12 +41,17 @@
           <div class="bars" id="bars"></div>
         </section>
         <section class="card">
+          <h2>This week by activity</h2>
+          <ul class="recent" id="mix"></ul>
+        </section>
+        <section class="card">
           <h2>Recent</h2>
           <ul class="recent" id="recent"></ul>
         </section>
       </aside>
 
       <section class="panel" aria-label="Focus timer">
+        <div class="acts" id="acts" role="group" aria-label="Activity"></div>
         <div class="modes" role="group" aria-label="Mode">
           <button data-mode="focus" class="on">Focus</button>
           <button data-mode="break">Break</button>
@@ -57,7 +62,7 @@
         <p class="hint" id="hint"></p>
         <button class="go" id="go">Start focusing</button>
         <div class="opts">
-          <label title="Leaving this tab for more than 30 seconds wilts the plant"><input type="checkbox" id="strict" /> Strict mode</label>
+          <label id="strictLabel" title="Leaving this tab for more than 30 seconds wilts the plant"><input type="checkbox" id="strict" /> Strict mode</label>
           <label><input type="checkbox" id="sound" checked /> Sound</label>
         </div>
       </section>

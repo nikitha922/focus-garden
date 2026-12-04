@@ -62,7 +62,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; col
 .opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .opts input { accent-color: var(--green); }
 
-.side { position: absolute; left: 18px; top: 84px; width: 230px; display: grid; gap: 10px; pointer-events: auto; max-height: calc(100% - 340px); overflow: auto; }
+.side { position: absolute; left: 18px; top: 84px; width: 230px; display: grid; gap: 10px; pointer-events: auto; max-height: calc(100% - 150px); overflow: auto; }
 .card { background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); border-radius: 18px; padding: 12px 14px; }
 .card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
 .card h2 small { text-transform: none; letter-spacing: 0; font-weight: 600; }
@@ -89,3 +89,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; col
 .recent .empty { color: var(--muted); }
 
 @media (max-width: 900px) { .side { display: none; } }
+
+/* ---- v3: activities ---- */
+.panel { width: min(470px, 100%); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; }
+.acts.hidden { display: none; }
+.acts button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.65); color: var(--ink); font: 600 12px inherit; padding: 5px 10px 5px 8px; border-radius: 999px; cursor: pointer; transition: background 0.15s, transform 0.12s; }
+.acts button span { font-size: 15px; }
+.acts button:hover { background: #fff; }
+.acts button.on { background: var(--green); color: #fff; border-color: var(--green); }
+.acts.locked button { cursor: default; opacity: 0.45; }
+.acts.locked button.on { opacity: 1; }
+.acts button:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+.opts label.muted { opacity: 0.5; cursor: default; }
+.recent .em { width: 18px; text-align: center; }
+@media (max-width: 640px) { .acts button { padding: 4px 8px; font-size: 11.5px; } }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-export type PlantType = 'tulip' | 'sunflower' | 'bush' | 'pine' | 'cactus' | 'mushroom'
+export type PlantType = 'tulip' | 'sunflower' | 'bush' | 'pine' | 'cactus' | 'mushroom' | 'lotus' | 'bamboo'
 export const TYPES: PlantType[] = ['tulip', 'bush', 'sunflower', 'pine', 'mushroom', 'cactus']
 
 export interface Plot {
@@ -12,6 +12,7 @@ export interface Plot {
   minutes: number
   at: number
   label?: string
+  activity?: string
 }
 
 export const COLS = 8
@@ -96,6 +97,37 @@ export function makePlant(type: PlantType, hue: number): THREE.Group {
       g.add(mesh(new THREE.CapsuleGeometry(0.07, 0.2, 4, 8), body, s * 0.3, 0.58 + (s > 0 ? 0.1 : 0), 0))
     }
     g.add(mesh(new THREE.SphereGeometry(0.07, 8, 6), flower, 0, 0.84, 0))
+  } else if (type === 'lotus') {
+    const pad = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 16), dark, 0, 0.05, 0)
+    g.add(pad)
+    const petal = mat(new THREE.Color().setHSL(hue, 0.7, 0.72))
+    const inner = mat(new THREE.Color().setHSL(hue, 0.8, 0.82))
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const p = mesh(new THREE.SphereGeometry(0.12, 8, 6), petal, Math.cos(a) * 0.17, 0.2, Math.sin(a) * 0.17)
+      p.scale.set(0.6, 1.5, 0.9)
+      p.rotation.set(Math.sin(a) * 0.9, -a, -Math.cos(a) * 0.9)
+      g.add(p)
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3
+      const p = mesh(new THREE.SphereGeometry(0.1, 8, 6), inner, Math.cos(a) * 0.08, 0.27, Math.sin(a) * 0.08)
+      p.scale.set(0.6, 1.4, 0.8)
+      p.rotation.set(Math.sin(a) * 0.4, -a, -Math.cos(a) * 0.4)
+      g.add(p)
+    }
+    g.add(mesh(new THREE.SphereGeometry(0.05, 8, 6), centre, 0, 0.26, 0))
+  } else if (type === 'bamboo') {
+    const stalk = mat('#7fbf5a')
+    const node = mat('#4f8f3a')
+    ;[[0, 0, 1.0], [0.17, 0.08, 0.78], [-0.15, 0.1, 0.88], [0.04, -0.17, 0.66]].forEach(([x, z, h]) => {
+      g.add(mesh(new THREE.CylinderGeometry(0.045, 0.055, h, 7), stalk, x, h / 2, z))
+      for (let y = 0.22; y < h - 0.05; y += 0.24) g.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 7), node, x, y, z))
+      const leaf = mesh(new THREE.SphereGeometry(0.14, 8, 6), green, x + 0.08, h - 0.02, z)
+      leaf.scale.set(1.6, 0.25, 0.5)
+      leaf.rotation.z = -0.4
+      g.add(leaf)
+    })
   } else {
     g.add(mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.34, 9), mat('#f2e8d5'), 0, 0.17, 0))
     const cap = mesh(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(new THREE.Color().setHSL(hue, 0.7, 0.5)), 0, 0.32, 0)

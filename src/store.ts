@@ -1,3 +1,4 @@
+import { activityOf } from './activities'
 import { MAX_PLOTS, TYPES, type Plot, type PlantType } from './garden'
 
 export type Kind = 'focus' | 'break'
@@ -5,6 +6,7 @@ export type Kind = 'focus' | 'break'
 export interface Session {
   kind: Kind
   label: string
+  activity: string
   id: string
   start: number // ms since epoch
   duration: number // ms
@@ -16,6 +18,7 @@ export interface Settings {
   goal: number // sessions per day
   strict: boolean // leaving the tab for too long wilts the plant
   sound: boolean
+  activity: string // last used activity
 }
 
 export interface State {
@@ -24,7 +27,7 @@ export interface State {
   settings: Settings
 }
 
-export const DEFAULT_SETTINGS: Settings = { goal: 4, strict: false, sound: true }
+export const DEFAULT_SETTINGS: Settings = { goal: 4, strict: false, sound: true, activity: 'study' }
 
 const KEY = 'focus-garden-v1'
 
@@ -34,7 +37,7 @@ export function load(): State {
     if (raw) {
       const s = JSON.parse(raw) as State
       if (Array.isArray(s.plots)) {
-        const session = s.session ? { ...s.session, kind: s.session.kind ?? 'focus', label: s.session.label ?? '' } : null
+        const session = s.session ? { ...s.session, kind: s.session.kind ?? 'focus', label: s.session.label ?? '', activity: s.session.activity ?? 'other' } : null
         return { plots: s.plots, session, settings: { ...DEFAULT_SETTINGS, ...s.settings } }
       }
     }
@@ -53,15 +56,17 @@ export function save(state: State) {
 }
 
 /** Pick the next plant: species cycle, colour varies. */
-export function nextPlant(state: State): { type: PlantType; hue: number } {
+export function nextPlant(state: State, activity = 'other'): { type: PlantType; hue: number } {
+  const a = activityOf(activity)
+  if (a.type) return { type: a.type, hue: a.hue }
   const n = state.plots.length + (state.session?.kind === 'focus' ? 1 : 0)
   return { type: TYPES[n % TYPES.length], hue: (n * 0.13 + 0.02) % 1 }
 }
 
-export function startSession(state: State, minutes: number, kind: Kind, label: string, now = Date.now()): State {
+export function startSession(state: State, minutes: number, kind: Kind, label: string, activity: string, now = Date.now()): State {
   const plots = kind === 'focus' && state.plots.length >= MAX_PLOTS ? state.plots.slice(1) : state.plots
-  const { type, hue } = nextPlant({ ...state, plots, session: null })
-  return { ...state, plots, session: { kind, label, id: String(now), start: now, duration: minutes * 60_000, type, hue } }
+  const { type, hue } = nextPlant({ ...state, plots, session: null }, activity)
+  return { ...state, plots, session: { kind, label, activity, id: String(now), start: now, duration: minutes * 60_000, type, hue } }
 }
 
 export function finishSession(state: State, result: 'grown' | 'wilted', now = Date.now()): State {
@@ -77,6 +82,7 @@ export function finishSession(state: State, result: 'grown' | 'wilted', now = Da
     minutes: result === 'grown' ? Math.round(s.duration / 60_000) : Math.floor(done / 60_000),
     at: now,
     label: s.label,
+    activity: s.activity,
   }
   return { ...state, plots: [...state.plots, plot], session: null }
 }
@@ -105,8 +111,17 @@ export function stats(plots: Plot[], now = Date.now()) {
     const key = dayKey(d.getTime())
     return { day: d.toLocaleDateString(undefined, { weekday: 'short' }), minutes: grown.filter((p) => dayKey(p.at) === key).reduce((n, p) => n + p.minutes, 0) }
   })
-  return { today, streak, minutes: grown.reduce((n, p) => n + p.minutes, 0), grown: grown.length, week }
+  // Minutes per activity over the last 7 days, biggest first.
+  const cutoff = new Date(now)
+  cutoff.setDate(cutoff.getDate() - 6)
+  cutoff.setHours(0, 0, 0, 0)
+  const byActivity = new Map<string, number>()
+  for (const p of grown) if (p.at >= cutoff.getTime()) byActivity.set(p.activity ?? 'other', (byActivity.get(p.activity ?? 'other') ?? 0) + p.minutes)
+  const mix = [...byActivity].map(([id, minutes]) => ({ id, minutes })).sort((a, b) => b.minutes - a.minutes)
+  return { today, streak, minutes: grown.reduce((n, p) => n + p.minutes, 0), grown: grown.length, week, mix }
 }
+
+const ACTS_DEMO = ['workout', 'cooking', 'reading', 'study', 'meditate', 'walk', 'clean', 'language', 'music', 'creative']
 
 /** Demo data for screenshots: `?demo` in the URL. */
 export function demoState(now = Date.now()): State {
@@ -114,20 +129,23 @@ export function demoState(now = Date.now()): State {
   const day = 86_400_000
   for (let i = 0; i < 17; i++) {
     const wilted = i === 4 || i === 11
+    const act = ACTS_DEMO[i % ACTS_DEMO.length]
+    const a = activityOf(act)
     plots.push({
       id: String(now - (17 - i) * 3_600_000 * 5),
-      type: TYPES[i % TYPES.length],
-      hue: (i * 0.13 + 0.02) % 1,
+      type: a.type ?? TYPES[i % TYPES.length],
+      hue: a.type ? a.hue : (i * 0.13 + 0.02) % 1,
+      activity: act,
       state: wilted ? 'wilted' : 'grown',
       minutes: [25, 50, 25, 15, 25][i % 5],
       at: now - Math.floor((17 - i) / 4) * day - (i % 4) * 3_600_000,
-      label: ['Write report', 'Code review', 'Read paper', 'Plan sprint', 'Inbox zero', 'Study React'][i % 6],
+      label: ['Leg day', 'Pasta night', 'Chapter 4', 'Write report', 'Breathing', 'Evening walk', 'Kitchen reset', 'Spanish vocab', 'New song', 'Sketching'][i % 10],
     })
   }
   const n = plots.length
   return {
     plots,
     settings: { ...DEFAULT_SETTINGS },
-    session: { kind: 'focus', label: 'Design the landing page', id: String(now - 14 * 60_000), start: now - 14 * 60_000, duration: 25 * 60_000, type: TYPES[n % TYPES.length], hue: (n * 0.13 + 0.02) % 1 },
+    session: { kind: 'focus', label: 'Evening run', activity: 'walk', id: String(now - 14 * 60_000), start: now - 14 * 60_000, duration: 30 * 60_000, type: 'pine', hue: 0.3 },
   }
 }
