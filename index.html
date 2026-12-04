@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Focus Garden</title>
+    <meta name="description" content="A focus timer where every finished session grows a plant in your 3D garden." />
+    <script type="module" crossorigin src="./assets/index-ncSZtvlx.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DUXmUnmu.css">
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar" aria-label="Controls">
+        <header class="brand"><span class="leaf" aria-hidden="true"></span>Focus Garden</header>
+
+        <section class="timer" aria-label="Focus timer">
+          <div id="actPicker" class="picker">
+            <button class="act-current" id="actCurrent" aria-expanded="false" aria-controls="acts">
+              <span class="act-emoji" id="actEmoji">💻</span>
+              <span class="act-text"><small>Activity</small><b id="actName">Study</b></span>
+              <span class="act-change" id="actChange">Change</span>
+            </button>
+            <div class="acts" id="acts" role="group" aria-label="Choose an activity"></div>
+          </div>
+
+          <div class="modes" role="group" aria-label="Mode">
+            <button data-mode="focus" class="on">Focus</button>
+            <button data-mode="break">Break</button>
+          </div>
+
+          <div class="dial">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <circle cx="100" cy="100" r="90" class="dial-bg" />
+              <circle cx="100" cy="100" r="90" class="dial-fg" id="dialFg" />
+            </svg>
+            <div class="dial-in">
+              <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+              <div class="cap" id="cap">Focus</div>
+            </div>
+          </div>
+
+          <div class="presets" id="presets" role="group" aria-label="Length"></div>
+          <input class="label" id="label" type="text" maxlength="40" placeholder="What are you working on?" autocomplete="off" />
+          <p class="hint" id="hint"></p>
+          <button class="go" id="go">Start focusing</button>
+          <div class="opts">
+            <label id="strictLabel" title="Leaving this tab for more than 30 seconds wilts the plant"><input type="checkbox" id="strict" /> Strict mode</label>
+            <label><input type="checkbox" id="sound" checked /> Sound</label>
+          </div>
+        </section>
+
+        <section class="stats" aria-label="Your stats">
+          <div><b id="today">0</b><span>today</span></div>
+          <div><b id="streak">0</b><span>day streak</span></div>
+          <div><b id="total">0</b><span>min focused</span></div>
+          <div><b id="count">0</b><span>plants</span></div>
+        </section>
+
+        <section class="card">
+          <h2>Daily goal</h2>
+          <div class="goal">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="26" class="ring-bg" />
+              <circle cx="32" cy="32" r="26" class="ring" id="ring" />
+            </svg>
+            <div class="goal-text"><b id="goalText">0 / 4</b><span>sessions today</span></div>
+            <div class="goal-ctl">
+              <button id="goalDown" aria-label="Lower daily goal">−</button>
+              <button id="goalUp" aria-label="Raise daily goal">+</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>This week <small id="weekTotal"></small></h2>
+          <div class="bars" id="bars"></div>
+        </section>
+
+        <section class="card">
+          <h2>Week by activity</h2>
+          <ul class="list" id="mix"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Recent</h2>
+          <ul class="list" id="recent"></ul>
+        </section>
+      </aside>
+
+      <main class="stage" id="stage">
+        <canvas id="scene"></canvas>
+        <p class="tip">Drag to look around · scroll to zoom</p>
+      </main>
+    </div>
+
+  </body>
+</html>
