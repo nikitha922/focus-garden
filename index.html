@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Focus Garden</title>
+    <meta name="description" content="A focus timer where every finished session grows a plant in your 3D garden." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <main class="ui">
+      <header class="top">
+        <div class="brand"><span class="leaf" aria-hidden="true"></span>Focus Garden</div>
+        <div class="stats" aria-label="Your stats">
+          <div><b id="today">0</b><span>today</span></div>
+          <div><b id="streak">0</b><span>day streak</span></div>
+          <div><b id="total">0</b><span>min focused</span></div>
+          <div><b id="count">0</b><span>plants grown</span></div>
+        </div>
+      </header>
+
+      <section class="panel" aria-label="Focus timer">
+        <div class="presets" role="group" aria-label="Session length">
+          <button data-min="15">15 min</button>
+          <button data-min="25" class="on">25 min</button>
+          <button data-min="50">50 min</button>
+        </div>
+        <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+        <p class="hint" id="hint"></p>
+        <button class="go" id="go">Start focusing</button>
+      </section>
+
+      <p class="tip">Drag to look around · scroll to zoom</p>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
