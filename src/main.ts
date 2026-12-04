@@ -55,12 +55,22 @@ let lastTouch = 0
 controls.addEventListener('start', () => (controls.autoRotate = false))
 controls.addEventListener('end', () => (lastTouch = performance.now()))
 
+const stage = $('stage')
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false)
-  camera.aspect = innerWidth / innerHeight
+  const w = Math.max(1, stage.clientWidth)
+  const h = Math.max(1, stage.clientHeight)
+  renderer.setSize(w, h, false)
+  camera.aspect = w / h
+  // Keep the whole garden in view on tall, narrow stages (phones).
+  camera.fov = 42
   camera.updateProjectionMatrix()
+  // Pull the camera back on narrow stages so the whole 8 x 5 garden stays in view.
+  const dist = 14.2 * THREE.MathUtils.clamp(1.3 / camera.aspect, 1, 2.3)
+  camera.position.sub(controls.target).setLength(dist).add(controls.target)
+  controls.minDistance = 7
+  controls.maxDistance = Math.max(24, dist * 1.6)
 }
-addEventListener('resize', resize)
+new ResizeObserver(resize).observe(stage)
 resize()
 
 // ---- State -------------------------------------------------------------------
@@ -92,6 +102,10 @@ const goEl = $('go') as HTMLButtonElement
 const labelEl = $('label') as HTMLInputElement
 const presetsEl = $('presets')
 const actsEl = $('acts')
+const actCurrent = $('actCurrent') as HTMLButtonElement
+const dialFg = $('dialFg') as unknown as SVGCircleElement
+const capEl = $('cap')
+const DIAL = 2 * Math.PI * 90
 const strictLabel = $('strictLabel')
 const modeEls = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')]
 const strictEl = $('strict') as HTMLInputElement
@@ -149,14 +163,26 @@ function renderPresets() {
   modeEls.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode))
 }
 
+let pickerOpen = false
 function renderActs() {
-  actsEl.innerHTML = ACTIVITIES.map((a) => `<button data-act="${a.id}" class="${a.id === activityId ? 'on' : ''}" title="${a.name}"><span>${a.emoji}</span>${a.name}</button>`).join('')
-  actsEl.classList.toggle('hidden', mode === 'break')
-  const a = activityOf(activityId)
+  const a = activityOf(state.session ? state.session.activity : activityId)
+  $('actEmoji').textContent = a.emoji
+  $('actName').textContent = a.name
+  actsEl.innerHTML = ACTIVITIES.map((x) => `<button data-act="${x.id}" class="${x.id === activityId ? 'on' : ''}"><span>${x.emoji}</span>${x.name}</button>`).join('')
+  actsEl.classList.toggle('open', pickerOpen && !state.session)
+  actCurrent.setAttribute('aria-expanded', String(pickerOpen && !state.session))
+  actCurrent.disabled = !!state.session
+  $('actChange').textContent = pickerOpen ? 'Close' : 'Change'
+  $('actPicker').classList.toggle('hidden', mode === 'break')
   // Strict mode only makes sense for activities you do on the screen.
   strictEl.disabled = a.offline
   strictLabel.title = a.offline ? 'Not used for phone-free activities: you are meant to leave the screen' : 'Leaving this tab for more than 30 seconds wilts the plant'
   strictLabel.classList.toggle('muted', a.offline)
+}
+
+function setDial(progress: number, kind: Kind) {
+  dialFg.style.strokeDashoffset = String(DIAL * (1 - Math.min(1, Math.max(0, progress))))
+  dialFg.classList.toggle('break', kind === 'break')
 }
 
 function renderIdle() {
@@ -166,13 +192,14 @@ function renderIdle() {
   labelEl.hidden = mode === 'break'
   labelEl.disabled = false
   labelEl.placeholder = a.placeholder
+  capEl.textContent = mode === 'focus' ? `Ready · ${chosen.focus} min` : `Rest · ${chosen.break} min`
+  setDial(0, mode)
   renderActs()
   hintEl.textContent = mode === 'focus' ? `${a.tip} (grows a ${next.type})` : 'Stand up, stretch, drink some water and rest your eyes.'
   goEl.textContent = mode === 'focus' ? 'Start focusing' : 'Start break'
   goEl.classList.remove('danger')
   renderPresets()
   presetsEl.classList.remove('locked')
-  actsEl.classList.remove('locked')
   modeEls.forEach((b) => (b.disabled = false))
   document.title = 'Focus Garden'
 }
@@ -190,9 +217,15 @@ modeEls.forEach((b) =>
     renderIdle()
   }),
 )
+actCurrent.addEventListener('click', () => {
+  if (state.session) return
+  pickerOpen = !pickerOpen
+  renderActs()
+})
 actsEl.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]')
   if (!b || state.session) return
+  pickerOpen = false
   activityId = b.dataset.act!
   state.settings.activity = activityId
   chosen.focus = activityOf(activityId).lengths[1]
@@ -308,10 +341,13 @@ function tick() {
     return
   }
   timeEl.textContent = fmt(left)
+  setDial(1 - left / s.duration, s.kind)
+  capEl.textContent = s.kind === 'focus' ? 'Focusing' : 'Break time'
   presetsEl.classList.add('locked')
   modeEls.forEach((b) => (b.disabled = true))
   labelEl.hidden = true
-  actsEl.classList.add('locked')
+  actsEl.classList.remove('open')
+  actCurrent.disabled = true
   if (s.kind === 'focus') {
     document.title = `${fmt(left)} · Focus Garden`
     const a = activityOf(s.activity)
@@ -331,6 +367,7 @@ function tick() {
 if (state.session) {
   mode = state.session.kind
   activityId = state.session.activity
+  chosen.focus = Math.round(state.session.duration / 60_000)
 }
 renderStats()
 renderIdle()

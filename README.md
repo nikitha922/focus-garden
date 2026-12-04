@@ -22,6 +22,10 @@ Working with no clear start and end makes it easy to drift. Focus Garden gives y
 - A browser notification tells you when a block ends while you are in another tab.
 - The garden holds 40 plants. After that, the oldest one makes room for the next.
 
+## Layout
+
+Controls and stats live in a sidebar on the left, and the garden has the whole right side to itself, so nothing covers your plants. On a phone the garden sits on top and the controls below. The activity picker shows your current activity and opens into a tile grid only when you tap it.
+
 ## Run
 
 ```bash
