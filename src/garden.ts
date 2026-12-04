@@ -11,6 +11,7 @@ export interface Plot {
   state: 'grown' | 'wilted'
   minutes: number
   at: number
+  label?: string
 }
 
 export const COLS = 8
